@@ -145,6 +145,17 @@ Ad blockers block known third-party analytics hosts. Serving the collector from 
 2. At your DNS provider, add `CNAME t -> cname.vercel-dns.com`.
 3. Use `<script defer src="https://t.example.com/zt.js" data-site="example.com"></script>`.
 
+### Cloudflare Workers
+
+The same handlers run as a Cloudflare Worker (`worker/index.js`, settings in `cloudflare.config.ts`); `public/` is served as static assets with the headers in `public/_headers`. Country, region and city come from `request.cf`.
+
+```
+npm run deploy                                # builds public/zt.js, then `cf deploy`
+npx cf deploy --secrets-file secrets.json     # first deploy: KV_REST_API_URL, KV_REST_API_TOKEN, ZT_SALT, ZT_STATS_KEY, ZT_WEBHOOK_SECRET
+```
+
+Change `accountId`, the Worker name and `ZT_WEBHOOK_URL` in `cloudflare.config.ts` for your own account, and add `domains: ["t.example.com"]` to serve it from your subdomain.
+
 ## Development
 
 ```

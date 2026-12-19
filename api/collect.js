@@ -1,6 +1,6 @@
 // Edge collector: validates, enriches and fans out event batches to the configured sinks.
-// Runs on Vercel's Edge runtime, so it scales horizontally with no servers to manage.
-import { waitUntil } from '@vercel/functions';
+// Runs on Cloudflare Workers (worker/index.js) and on Vercel's Edge runtime, so it scales
+// horizontally with no servers to manage.
 import { sinks } from '../lib/sinks.js';
 import { parseUA, isBot } from '../lib/ua.js';
 import { checkLimits } from '../lib/limits.js';
@@ -48,7 +48,7 @@ function sanitizeProps(p) {
   return out;
 }
 
-export default async function handler(req) {
+export default async function handler(req, ctx) {
   const headers = cors(req);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (req.method !== 'POST') return new Response('POST only', { status: 405, headers });
@@ -67,15 +67,17 @@ export default async function handler(req) {
   if (!site || !/^[a-z0-9._:-]{1,100}$/.test(site)) return new Response('Bad site', { status: 400, headers });
   if (allowed.length && !allowed.includes(site)) return new Response('Site not allowed', { status: 403, headers });
 
-  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
   const day = new Date().toISOString().slice(0, 10);
   // Cookieless fallback: a visitor hash that rotates daily and can't be reversed to an IP.
   const vid = str(body.c.aid, 40) || (await sha(`${process.env.ZT_SALT || 'zerotag'}|${day}|${site}|${ip}|${ua}`));
   const { browser, os, device } = parseUA(ua);
+  // Cloudflare puts the location on request.cf; Vercel sends it as headers.
+  const cf = req.cf || {};
   const geo = {
-    country: req.headers.get('x-vercel-ip-country') || undefined,
-    region: req.headers.get('x-vercel-ip-country-region') || undefined,
-    city: decodeURIComponent(req.headers.get('x-vercel-ip-city') || '') || undefined
+    country: cf.country || req.headers.get('x-vercel-ip-country') || undefined,
+    region: cf.regionCode || req.headers.get('x-vercel-ip-country-region') || undefined,
+    city: cf.city || decodeURIComponent(req.headers.get('x-vercel-ip-city') || '') || undefined
   };
   const receivedAt = Date.now();
 
@@ -110,6 +112,7 @@ export default async function handler(req) {
     });
   }
 
-  waitUntil(Promise.allSettled(sinks().map((s) => s.write(events))));
+  // Sink writes finish after the response is sent.
+  ctx.waitUntil(Promise.allSettled(sinks().map((s) => s.write(events))));
   return new Response(null, { status: 204, headers });
 }

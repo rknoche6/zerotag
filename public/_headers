@@ -1,0 +1,11 @@
+# Response headers for the static files on Cloudflare Workers (vercel.json holds the same for Vercel).
+/*
+  Access-Control-Allow-Origin: *
+  Strict-Transport-Security: max-age=63072000
+
+/zt.js
+  Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=86400
+  Content-Type: application/javascript; charset=utf-8
+
+/
+  Content-Type: text/html; charset=utf-8
