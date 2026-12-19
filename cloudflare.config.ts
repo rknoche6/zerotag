@@ -10,6 +10,7 @@ export default defineConfig({
     // process.env in api/ and lib/ reads the bindings below.
     compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
     observability: { enabled: true },
+    domains: ["t.p001.ai"],
     env: {
       // Upstash Redis: raw event streams, daily rollups, rate-limit counters.
       KV_REST_API_URL: bindings.secret(),
